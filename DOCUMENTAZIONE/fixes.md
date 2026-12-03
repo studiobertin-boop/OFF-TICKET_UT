@@ -9,6 +9,11 @@ _Nessun fix in attesa._
 
 | DATA | DESCRIZIONE |
 | --- | --- |
+| 2026-12-03 | Scheda dati: «Cambia codice» nel dettaglio delle apparecchiature principali, per rinominare (S1 → S3) o scambiare (S1 ↔ S2). Seguono figli, valvole, collegamenti, schema salvato e fascicolo, in un'unica transazione. |
+| 2026-12-03 | Scheda dati: il salvataggio automatico riscriveva la scheda ogni pochi secondi finché la pagina restava aperta, anche senza modifiche. Ora salva solo quando qualcosa è cambiato. |
+| 2026-12-03 | Dichiarazione dell'installatore: se il recipiente ha la Matr. INAIL compilata, compare la riga «Matricola INAIL» sotto il numero di fabbrica. |
+| 2026-12-03 | Relazione: la tabella del §5.2 passa da corpo 8 a corpo 9, con 6 pt di spazio prima del capoverso che la segue. |
+| 2026-12-03 | Scheda dati: nuovo tipo di filtro «a carboni attivi» e campo Tipo dell'essiccatore (frigorifero, a membrana, ad adsorbimento, anche a catalogo). Schema, relazione e dichiarazioni usano la descrizione scelta; essiccatore senza tipo = «Essiccatore». |
 | 2026-11-19 | DM329: nuova apparecchiatura «Generatore di azoto» (N1–N3) con fino a 8 serbatoi interni (NS1, NS2…, valvole NS1.1…), in scheda, catalogo, OCR, classificazione/CIVA, relazione e dichiarazioni. Le valvole dei serbatoi interni si verificano sulla portata di tutti i compressori. |
 | 2026-11-19 | Schema d’impianto: il generatore di azoto si stacca con un TEE in fondo alla linea, più generatori affiancati in parallelo, uscite riunite in «Utenze azoto»; i serbatoi interni compaiono solo nella lista. Funziona anche riaprendo uno schema già salvato. |
 | 2026-11-12 | Schema d’impianto: nuova valvola di non ritorno («+ Non ritorno»), con la freccetta del verso obbligato; il verso suo e quello del riduttore di pressione si girano con «Inverti verso» dal menu del segno. |
