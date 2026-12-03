@@ -62,6 +62,25 @@ describe('impagina', () => {
     expect(pagine[2].continuazione).toBe(true)
   })
 
+  test('la riga della matricola INAIL pesa: quattro gruppi con matricola non stanno in 9 unità', () => {
+    const conMatricola = (codice: string): RigaTabella => ({
+      ...gruppo(codice),
+      dipendente: { tipo: 'Serbatoio disoleatore', n_fabbrica: codice, matricola_inail: 'VE 1' },
+    })
+    // Senza matricola 4 gruppi = 8 unità + uno standalone = 9: tutto su una pagina.
+    const senza = impagina([...['A', 'B', 'C', 'D'].map(gruppo), standalone('E')], {
+      righePerPaginaPrima: 9,
+      righePerPaginaSuccessive: 9,
+    })
+    expect(senza).toHaveLength(1)
+    // Con matricola ogni gruppo vale 2,25: il quinto blocco passa alla pagina dopo.
+    const con = impagina([...['A', 'B', 'C', 'D'].map(conMatricola), standalone('E')], {
+      righePerPaginaPrima: 9,
+      righePerPaginaSuccessive: 9,
+    })
+    expect(con.map((p) => p.righe.length)).toEqual([4, 1])
+  })
+
   test('lista vuota produce nessuna pagina', () => {
     expect(impagina([], { righePerPaginaPrima: 6, righePerPaginaSuccessive: 10 })).toEqual([])
   })

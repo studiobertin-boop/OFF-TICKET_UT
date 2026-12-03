@@ -46,6 +46,19 @@ describe('raggruppaApparecchiatureInstallatore', () => {
     expect(righe[0].dipendente).toEqual({ tipo: 'Serbatoio disoleatore', marca: 'AIR COM', modello: '25GK1', n_fabbrica: '13052' })
   })
 
+  test('la matricola INAIL compilata viaggia col recipiente; vuota o di soli spazi no', () => {
+    const valvola = { marca: 'X', modello: 'Y', diametro: '1/2', pressione: 11 }
+    const righe = raggruppaApparecchiatureInstallatore(
+      scheda({
+        serbatoi: [
+          { codice: 'S1', volume: 3000, ps_pressione_max: 11, matricola_inail: ' VE 12345 ', valvola_sicurezza: valvola },
+          { codice: 'S2', volume: 3000, ps_pressione_max: 11, matricola_inail: '   ', valvola_sicurezza: valvola },
+        ],
+      })
+    )
+    expect(righe.map((r) => r.dipendente.matricola_inail)).toEqual(['VE 12345', undefined])
+  })
+
   test('un serbatoio standalone soggetto compare senza principale', () => {
     const righe = raggruppaApparecchiatureInstallatore(
       scheda({
@@ -100,11 +113,11 @@ describe('raggruppaApparecchiatureInstallatore', () => {
 
     expect(righe).toHaveLength(2)
     const scambiatoreRiga = righe.find((r) => r.dipendente.n_fabbrica === '0533-33-19')!
-    expect(scambiatoreRiga.principale).toEqual({ tipo: 'Essiccatore frigorifero', marca: 'FRIULAIR', modello: 'FCT300/AC', n_fabbrica: 'FCT300CQ1P080/200029513' })
+    expect(scambiatoreRiga.principale).toEqual({ tipo: 'Essiccatore', marca: 'FRIULAIR', modello: 'FCT300/AC', n_fabbrica: 'FCT300CQ1P080/200029513' })
     expect(scambiatoreRiga.dipendente.tipo).toBe('Scambiatore di calore')
 
     const recipienteRiga = righe.find((r) => r.dipendente.n_fabbrica === 'RF-NF')!
-    expect(recipienteRiga.principale).toEqual({ tipo: 'Filtro', marca: 'X', modello: 'Y', n_fabbrica: 'Z' })
+    expect(recipienteRiga.principale).toEqual({ tipo: 'Filtro di linea', marca: 'X', modello: 'Y', n_fabbrica: 'Z' })
     expect(recipienteRiga.dipendente.tipo).toBe('Recipiente filtro')
   })
 

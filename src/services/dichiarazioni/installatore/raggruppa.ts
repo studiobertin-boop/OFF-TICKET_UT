@@ -12,7 +12,7 @@
  * Alla soglia DM329 si aggiunge un secondo filtro, che `filterCIVAEquipment` non ha: le
  * apparecchiature marcate «già denunciato» restano fuori — vedi `daDichiarare`.
  */
-import { descrizioneSerbatoioGeneratore } from '@/types/technicalSheet'
+import { descrizioneEssiccatore, descrizioneFiltro, descrizioneSerbatoioGeneratore } from '@/types/technicalSheet'
 import type { Compressore, Essiccatore, Filtro, GeneratoreAzoto, SchedaDatiCompleta } from '@/types/technicalSheet'
 import { classificaRecipiente, comportaAdempimento } from '@/utils/dm329Classification'
 import { naturalSortComparator } from '@/utils/naturalSort'
@@ -22,6 +22,11 @@ export interface ApparecchiaturaRiga {
   marca?: string
   modello?: string
   n_fabbrica?: string
+  /**
+   * Matricola INAIL, quando in scheda è compilata: la dichiarazione la riporta sotto il numero
+   * di fabbrica. Solo i recipienti la possono avere — mai il principale del gruppo.
+   */
+  matricola_inail?: string
 }
 
 export interface RigaTabella {
@@ -51,6 +56,17 @@ const principaleDi = (
 ): ApparecchiaturaRiga | null =>
   apparecchio ? { tipo, marca: apparecchio.marca, modello: apparecchio.modello, n_fabbrica: apparecchio.n_fabbrica } : null
 
+const dipendenteDi = (
+  tipo: string,
+  r: { marca?: string; modello?: string; n_fabbrica?: string; matricola_inail?: string }
+): ApparecchiaturaRiga => ({
+  tipo,
+  marca: r.marca,
+  modello: r.modello,
+  n_fabbrica: r.n_fabbrica,
+  matricola_inail: r.matricola_inail?.trim() || undefined,
+})
+
 export function raggruppaApparecchiatureInstallatore(scheda: SchedaDatiCompleta): RigaTabella[] {
   const righe: RigaTabella[] = []
 
@@ -59,7 +75,7 @@ export function raggruppaApparecchiatureInstallatore(scheda: SchedaDatiCompleta)
     const compressore = scheda.compressori?.find((c) => c.codice === d.compressore_associato)
     righe.push({
       principale: principaleDi(compressore, 'Compressore'),
-      dipendente: { tipo: 'Serbatoio disoleatore', marca: d.marca, modello: d.modello, n_fabbrica: d.n_fabbrica },
+      dipendente: dipendenteDi('Serbatoio disoleatore', d),
       codiceOrdinamento: d.codice,
     })
   }
@@ -71,7 +87,7 @@ export function raggruppaApparecchiatureInstallatore(scheda: SchedaDatiCompleta)
     const generatore = scheda.generatori_azoto?.find((g) => g.codice === s.generatore_associato)
     righe.push({
       principale: principaleDi(generatore, 'Generatore di azoto'),
-      dipendente: { tipo: descrizioneSerbatoioGeneratore(s), marca: s.marca, modello: s.modello, n_fabbrica: s.n_fabbrica },
+      dipendente: dipendenteDi(descrizioneSerbatoioGeneratore(s), s),
       codiceOrdinamento: s.codice,
     })
   }
@@ -80,8 +96,8 @@ export function raggruppaApparecchiatureInstallatore(scheda: SchedaDatiCompleta)
     if (!daDichiarare(s)) continue
     const essiccatore = scheda.essiccatori?.find((e) => e.codice === s.essiccatore_associato)
     righe.push({
-      principale: principaleDi(essiccatore, 'Essiccatore frigorifero'),
-      dipendente: { tipo: 'Scambiatore di calore', marca: s.marca, modello: s.modello, n_fabbrica: s.n_fabbrica },
+      principale: principaleDi(essiccatore, essiccatore ? descrizioneEssiccatore(essiccatore) : ''),
+      dipendente: dipendenteDi('Scambiatore di calore', s),
       codiceOrdinamento: s.codice,
     })
   }
@@ -90,8 +106,8 @@ export function raggruppaApparecchiatureInstallatore(scheda: SchedaDatiCompleta)
     if (!daDichiarare(r)) continue
     const filtro = scheda.filtri?.find((f) => f.codice === r.filtro_associato)
     righe.push({
-      principale: principaleDi(filtro, 'Filtro'),
-      dipendente: { tipo: 'Recipiente filtro', marca: r.marca, modello: r.modello, n_fabbrica: r.n_fabbrica },
+      principale: principaleDi(filtro, filtro ? descrizioneFiltro(filtro) : ''),
+      dipendente: dipendenteDi('Recipiente filtro', r),
       codiceOrdinamento: r.codice,
     })
   }
@@ -101,7 +117,7 @@ export function raggruppaApparecchiatureInstallatore(scheda: SchedaDatiCompleta)
     const tipo = s.orientamento === 'ORIZZONTALE' ? 'Serbatoio aria orizzontale' : 'Serbatoio aria verticale'
     righe.push({
       principale: null,
-      dipendente: { tipo, marca: s.marca, modello: s.modello, n_fabbrica: s.n_fabbrica },
+      dipendente: dipendenteDi(tipo, s),
       codiceOrdinamento: s.codice,
     })
   }

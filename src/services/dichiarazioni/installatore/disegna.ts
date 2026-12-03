@@ -216,7 +216,7 @@ const disegnaCampiApparecchiatura = (
   font: PDFFont,
   y: number,
   xLabel: number,
-  riga: { tipo: string; marca?: string; modello?: string; n_fabbrica?: string }
+  riga: { tipo: string; marca?: string; modello?: string; n_fabbrica?: string; matricola_inail?: string }
 ): number => {
   let yy = y
   campoConPuntini(pagina, font, 'Tipologia apparecchiatura:', riga.tipo, xLabel, yy)
@@ -227,6 +227,11 @@ const disegnaCampiApparecchiatura = (
   yy -= RIGA_ALTEZZA
   campoConPuntini(pagina, font, 'Numero di Fabbrica:', riga.n_fabbrica ?? '', xLabel, yy)
   yy -= RIGA_ALTEZZA
+  // Solo se compilata: una riga vuota con i puntini farebbe pensare a un dato mancante.
+  if (riga.matricola_inail) {
+    campoConPuntini(pagina, font, 'Matricola INAIL:', riga.matricola_inail, xLabel, yy)
+    yy -= RIGA_ALTEZZA
+  }
   return yy
 }
 

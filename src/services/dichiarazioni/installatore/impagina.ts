@@ -21,7 +21,16 @@ export interface ImpaginaConfig {
   righePerPaginaSuccessive: number
 }
 
-const peso = (riga: RigaTabella): number => (riga.principale ? 2 : 1)
+/**
+ * La riga «Matricola INAIL», quando c'è, allunga il blocco di una riga di testo. Vale 0,25:
+ * un'unità corrisponde a circa 4,5 righe, e con questo peso il rapporto righe/unità resta
+ * sotto quello del gruppo senza matricola (9,5 righe su 2 unità), il caso più denso già
+ * tarato in `index.ts`. Le capacità per pagina quindi non cambiano.
+ */
+const PESO_MATRICOLA = 0.25
+
+const peso = (riga: RigaTabella): number =>
+  (riga.principale ? 2 : 1) + (riga.dipendente.matricola_inail ? PESO_MATRICOLA : 0)
 
 export function impagina(righe: RigaTabella[], config: ImpaginaConfig): Pagina[] {
   if (righe.length === 0) return []

@@ -26,7 +26,7 @@ const OUT = process.argv[2]
 const compressoriBase: [Compressore, Disoleatore][] = [
   [
     { codice: 'C1', marca: 'KAESER KOMPRESSOREN SE', modello: 'CSD 102 SFC', n_fabbrica: '100259.0 / 1397' },
-    { codice: 'C1.1', compressore_associato: 'C1', marca: 'AIR COM S.r.l.', modello: '25GK1', n_fabbrica: '13052', volume: 65, ps_pressione_max: 11, valvola_sicurezza: {} },
+    { codice: 'C1.1', compressore_associato: 'C1', marca: 'AIR COM S.r.l.', modello: '25GK1', n_fabbrica: '13052', matricola_inail: 'VE 104578', volume: 65, ps_pressione_max: 11, valvola_sicurezza: {} },
   ],
   [
     { codice: 'C2', marca: 'KAESER KOMPRESSOREN SE', modello: 'BSD 75', n_fabbrica: '101253.1 / 1160' },
@@ -44,7 +44,7 @@ const compressoriExtra: [Compressore, Disoleatore][] = Array.from({ length: 5 },
   const n = i + 4
   return [
     { codice: `C${n}`, marca: 'KAESER KOMPRESSOREN SE', modello: `Modello ${n}`, n_fabbrica: `NF-${n}` },
-    { codice: `C${n}.1`, compressore_associato: `C${n}`, marca: 'AIR COM S.r.l.', modello: '25GK1', n_fabbrica: `DISOL-${n}`, volume: 65, ps_pressione_max: 11, valvola_sicurezza: {} },
+    { codice: `C${n}.1`, compressore_associato: `C${n}`, marca: 'AIR COM S.r.l.', modello: '25GK1', n_fabbrica: `DISOL-${n}`, matricola_inail: `VE 9000${n}`, volume: 65, ps_pressione_max: 11, valvola_sicurezza: {} },
   ] as [Compressore, Disoleatore]
 })
 
@@ -61,7 +61,7 @@ const scheda: SchedaDatiCompleta = {
       codice: 'S1',
       marca: 'SICC TECH s.r.l.',
       modello: '3000 - 20011R2',
-      n_fabbrica: '20.03321.013',
+      n_fabbrica: '20.03321.013', matricola_inail: 'VE 220311',
       volume: 3000,
       ps_pressione_max: 12,
       orientamento: 'VERTICALE',
