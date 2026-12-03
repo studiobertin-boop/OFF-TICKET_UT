@@ -43,6 +43,34 @@ describe('buildSchemaModel', () => {
     expect(e1.accessoriAggiuntivi?.map((a) => a.codice)).toEqual(['E1.2'])
   })
 
+  it('lista e legenda nominano filtri ed essiccatori secondo il tipo scelto in scheda', () => {
+    const scheda = makeScheda({
+      filtri: [
+        makeFiltro({ codice: 'F1', tipo: 'PREFILTRO', marca: 'ACME', modello: 'P1' }),
+        makeFiltro({ codice: 'F2', tipo: 'LINEA', marca: 'ACME', modello: 'L1' }),
+        makeFiltro({ codice: 'F3', tipo: 'CARBONI_ATTIVI', marca: 'ACME', modello: 'C1' }),
+        makeFiltro({ codice: 'F4', tipo: undefined, marca: 'ACME', modello: 'X' }),
+      ],
+      essiccatori: [
+        makeEssiccatore({ codice: 'E1', tipo: 'FRIGORIFERO', marca: 'ACME', modello: 'E' }),
+        makeEssiccatore({ codice: 'E2', tipo: 'MEMBRANA', marca: 'ACME', modello: 'E' }),
+        makeEssiccatore({ codice: 'E3', tipo: 'ADSORBIMENTO', marca: 'ACME', modello: 'E' }),
+        makeEssiccatore({ codice: 'E4', tipo: undefined, marca: 'ACME', modello: 'E' }),
+      ],
+      scambiatori: [],
+    })
+    const nodi = buildSchemaModel({ scheda, collegamentiCompressoriSerbatoi: {} }).nodi
+    const di = (id: string) => nodi.find((n) => n.id === id)!.etichetta
+    expect(di('F1')).toBe('Prefiltro ACME Mod. P1')
+    expect(di('F2')).toBe('Filtro di linea ACME Mod. L1')
+    expect(di('F3')).toBe('Filtro a carboni attivi ACME Mod. C1')
+    expect(di('F4')).toBe('Filtro di linea ACME Mod. X')
+    expect(di('E1')).toBe('Essiccatore frigorifero ACME Mod. E')
+    expect(di('E2')).toBe('Essiccatore a membrana ACME Mod. E')
+    expect(di('E3')).toBe('Essiccatore ad adsorbimento ACME Mod. E')
+    expect(di('E4')).toBe('Essiccatore ACME Mod. E')
+  })
+
   it('con uno scambiatore solo il nodo non porta accessori aggiuntivi', () => {
     const scheda = makeScheda({ essiccatori: [makeEssiccatore()], scambiatori: [makeScambiatore()] })
     const e1 = buildSchemaModel({ scheda, collegamentiCompressoriSerbatoi: {} }).nodi.find((n) => n.id === 'E1')!

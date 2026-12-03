@@ -164,7 +164,7 @@ describe('buildDescrizioneGenerale — sezioni di accumulo', () => {
 describe('buildDescrizioneGenerale — sezione trattamento aria', () => {
   test('somma essiccatori e filtri di linea', () => {
     const scheda = makeScheda({
-      essiccatori: [makeEssiccatore({ codice: 'E1' })],
+      essiccatori: [makeEssiccatore({ codice: 'E1', tipo: 'FRIGORIFERO' })],
       filtri: [makeFiltro({ codice: 'F1' }), makeFiltro({ codice: 'F2' })],
     })
     expect(buildDescrizioneGenerale(scheda, makeAdditionalInfo()).sezioni[2]).toBe(
@@ -174,7 +174,7 @@ describe('buildDescrizioneGenerale — sezione trattamento aria', () => {
 
   test('distingue prefiltro da filtro di linea (relazioni 555 e 582)', () => {
     const scheda = makeScheda({
-      essiccatori: [makeEssiccatore({ codice: 'E1' })],
+      essiccatori: [makeEssiccatore({ codice: 'E1', tipo: 'FRIGORIFERO' })],
       filtri: [
         makeFiltro({ codice: 'F1', tipo: 'PREFILTRO' }),
         makeFiltro({ codice: 'F2', tipo: 'LINEA' }),
@@ -188,11 +188,46 @@ describe('buildDescrizioneGenerale — sezione trattamento aria', () => {
 
   test('omette i filtri di linea quando ci sono solo essiccatori (relazione 554)', () => {
     const scheda = makeScheda({
-      essiccatori: [makeEssiccatore({ codice: 'E1' })],
+      essiccatori: [makeEssiccatore({ codice: 'E1', tipo: 'FRIGORIFERO' })],
       filtri: [],
     })
     expect(buildDescrizioneGenerale(scheda, makeAdditionalInfo()).sezioni[2]).toBe(
       "Sezione trattamento aria costituita da n°1 essiccatore d'aria a ciclo frigorifero"
+    )
+  })
+  test("senza tipo dichiarato l'essiccatore non si dice frigorifero", () => {
+    const scheda = makeScheda({ essiccatori: [makeEssiccatore({ codice: 'E1' })], filtri: [] })
+    expect(buildDescrizioneGenerale(scheda, makeAdditionalInfo()).sezioni[2]).toBe(
+      "Sezione trattamento aria costituita da n°1 essiccatore d'aria"
+    )
+  })
+
+  test('essiccatori di tipo diverso e filtri a carboni attivi', () => {
+    const scheda = makeScheda({
+      essiccatori: [
+        makeEssiccatore({ codice: 'E1', tipo: 'FRIGORIFERO' }),
+        makeEssiccatore({ codice: 'E2', tipo: 'ADSORBIMENTO' }),
+      ],
+      filtri: [
+        makeFiltro({ codice: 'F1', tipo: 'LINEA' }),
+        makeFiltro({ codice: 'F2', tipo: 'CARBONI_ATTIVI' }),
+      ],
+    })
+    expect(buildDescrizioneGenerale(scheda, makeAdditionalInfo()).sezioni[2]).toBe(
+      "Sezione trattamento aria costituita da n°2 essiccatori d'aria di cui uno a ciclo frigorifero ed uno ad adsorbimento, n°1 filtro di linea e n°1 filtro a carboni attivi"
+    )
+  })
+
+  test('stesso tipo su più essiccatori: si fattorizza', () => {
+    const scheda = makeScheda({
+      essiccatori: [
+        makeEssiccatore({ codice: 'E1', tipo: 'MEMBRANA' }),
+        makeEssiccatore({ codice: 'E2', tipo: 'MEMBRANA' }),
+      ],
+      filtri: [],
+    })
+    expect(buildDescrizioneGenerale(scheda, makeAdditionalInfo()).sezioni[2]).toBe(
+      "Sezione trattamento aria costituita da n°2 essiccatori d'aria a membrana"
     )
   })
 })

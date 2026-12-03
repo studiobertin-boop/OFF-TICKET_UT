@@ -15,7 +15,7 @@ import type {
   SchedaDatiCompleta,
   Separatore,
 } from '@/types/technicalSheet'
-import { descrizioneSerbatoioGeneratore } from '@/types/technicalSheet'
+import { descrizioneEssiccatore, descrizioneFiltro, descrizioneSerbatoioGeneratore } from '@/types/technicalSheet'
 import { elencaValvole } from '@/utils/valvoleImpianto'
 import { compareCodes } from '@/utils/equipmentCodes'
 import { eCapoDiMonte, eTeeBypass, linearizzaConBypass, nodoGiunzioneBypass, ultimoScavalcato } from './bypass'
@@ -132,7 +132,7 @@ function buildEssiccatoreNodo(e: Essiccatore, scheda: SchedaDatiCompleta): Schem
   return {
     id: e.codice,
     tipo: 'essiccatore',
-    etichetta: etichetta('Essiccatore frigorifero', e.marca, e.modello),
+    etichetta: etichetta(descrizioneEssiccatore(e), e.marca, e.modello),
     // Sta sempre in SALA_COMPRESSORI, a prescindere da dove la linea lo mette (dal 20-08-2026 un
     // essiccatore può precedere il serbatoio): solo il serbatoio può essere ubicato fuori sala
     // compressori (campo `ubicazione` in scheda). L'essiccatore ci resta sempre, altrimenti il
@@ -151,7 +151,7 @@ function buildFiltroNodo(f: Filtro, scheda: SchedaDatiCompleta): SchemaNodo {
   return {
     id: f.codice,
     tipo: 'filtro',
-    etichetta: etichetta('Filtro', f.marca, f.modello),
+    etichetta: etichetta(descrizioneFiltro(f), f.marca, f.modello),
     prefiltro: f.tipo === 'PREFILTRO',
     // Stessa ragione dell'essiccatore (vedi lì): solo il serbatoio può stare fuori sala.
     gruppo: 'SALA_COMPRESSORI',

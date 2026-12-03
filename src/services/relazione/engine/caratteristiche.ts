@@ -14,7 +14,7 @@
  * modificabile dal tecnico; vedi formatTemperatura per la resa.
  */
 import type { SchedaDatiCompleta, ValvolaSicurezza } from '@/types/technicalSheet'
-import { generatoriInOrdine, serbatoiDelGeneratore } from '@/types/technicalSheet'
+import { descrizioneEssiccatore, descrizioneFiltro, generatoriInOrdine, serbatoiDelGeneratore } from '@/types/technicalSheet'
 import type { CaratteristicheRow, EngineOptions } from '../types'
 import {
   codiciValvoleDisoleatore,
@@ -125,7 +125,7 @@ export function buildCaratteristiche(
   // Essiccatori (+ scambiatori)
   for (const e of scheda.essiccatori ?? []) {
     rows.push({
-      ...base(e.codice, 'Essiccatore frigorifero', e.marca, e.modello, e.anno, e.n_fabbrica),
+      ...base(e.codice, descrizioneEssiccatore(e), e.marca, e.modello, e.anno, e.n_fabbrica),
       capacita: '',
       portata: formatNumberIT(e.volume_aria_trattata),
       pressione: formatNumberIT(e.ps_pressione_max),
@@ -158,7 +158,7 @@ export function buildCaratteristiche(
   // Filtri (+ recipienti)
   for (const f of scheda.filtri ?? []) {
     rows.push({
-      ...base(f.codice, 'Filtro', f.marca, f.modello, f.anno, f.n_fabbrica),
+      ...base(f.codice, descrizioneFiltro(f), f.marca, f.modello, f.anno, f.n_fabbrica),
       capacita: '',
       portata: '',
       pressione: formatNumberIT(f.ps_pressione_max),

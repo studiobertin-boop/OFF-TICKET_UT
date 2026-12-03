@@ -2,7 +2,7 @@ import type { EquipmentCatalogType } from '@/types'
 import {
   FORM_TO_CANONICAL, readSheetPressure, readSpec, variantKeyFields, variantSpecKey, variantSpecKeys,
 } from '@/services/equipmentAudit'
-import { TIPO_COMPRESSORE_LABELS, TIPO_GIRI_LABELS } from '@/types/technicalSheet'
+import { TIPO_COMPRESSORE_LABELS, TIPO_ESSICCATORE_LABELS, TIPO_GIRI_LABELS } from '@/types/technicalSheet'
 import type {
   Serbatoio,
   Compressore,
@@ -294,6 +294,7 @@ export function getFieldLabel(specsField: string): string {
     diametro: 'Diametro',
     tipo_compressore: 'Tipo compressore',
     giri: 'Regolazione giri',
+    tipo_essiccatore: 'Tipo essiccatore',
   }
 
   return labels[specsField] || specsField
@@ -303,6 +304,7 @@ export function getFieldLabel(specsField: string): string {
 const ENUM_LABELS: Record<string, Record<string, string>> = {
   tipo_compressore: TIPO_COMPRESSORE_LABELS,
   giri: TIPO_GIRI_LABELS,
+  tipo_essiccatore: TIPO_ESSICCATORE_LABELS,
 }
 
 /**

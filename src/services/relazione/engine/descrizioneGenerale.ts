@@ -17,9 +17,11 @@
 import type {
   SchedaDatiCompleta,
   Compressore,
+  Essiccatore,
   GeneratoreAzoto,
   Serbatoio,
   TipoCompressore,
+  TipoEssiccatore,
 } from '@/types/technicalSheet'
 import type { AdditionalInfo, DescrizioneGeneraleModel, TipoGiri } from '../types'
 import { joinConLaE, numeroInLettere, plurale } from '../helpers'
@@ -168,21 +170,51 @@ function descrizioneAccumulo(serbatoi: Serbatoio[], etichettaLinea: string): str
 // Sezione trattamento aria
 // ---------------------------------------------------------------------------
 
+/**
+ * Principio di funzionamento dell'essiccatore come lo scrive la descrizione generale.
+ * Senza tipo dichiarato non si aggiunge nulla, come per i compressori: fino al 03-12-2026
+ * ogni essiccatore era «a ciclo frigorifero», che è il caso frequente ma non un dato.
+ */
+const TIPO_ESSICCATORE: Record<TipoEssiccatore, string> = {
+  FRIGORIFERO: 'a ciclo frigorifero',
+  MEMBRANA: 'a membrana',
+  ADSORBIMENTO: 'ad adsorbimento',
+}
+
+/**
+ * "n°1 essiccatore d'aria a ciclo frigorifero"; con tipi diversi "n°2 essiccatori d'aria di
+ * cui uno a ciclo frigorifero ed uno a membrana". In un elenco misto quello senza tipo si
+ * dichiara tale: un «uno» nudo in coda alla frase non si leggerebbe.
+ */
+function voceEssiccatori(essiccatori: Essiccatore[]): string {
+  const n = essiccatori.length
+  const intro = `n°${n} ${plurale(n, 'essiccatore', 'essiccatori')} d'aria`
+  const descr = (e: Essiccatore) => (e.tipo ? TIPO_ESSICCATORE[e.tipo] ?? '' : '')
+  const perTipo = new Map<string, number>()
+  for (const e of essiccatori) perTipo.set(descr(e), (perTipo.get(descr(e)) ?? 0) + 1)
+  if (perTipo.size === 1) return [intro, descr(essiccatori[0])].filter(Boolean).join(' ')
+  const voci = [...perTipo].map(
+    ([d, k]) => `${numeroInLettere(k)} ${d || 'di tipo non dichiarato'}`
+  )
+  return `${intro} di cui ${joinConLaE(voci)}`
+}
+
 function sezioneTrattamento(scheda: SchedaDatiCompleta): string {
   const filtri = scheda.filtri ?? []
   const nPre = filtri.filter((f) => f.tipo === 'PREFILTRO').length
-  const nLinea = filtri.length - nPre
-  const nE = scheda.essiccatori?.length ?? 0
+  const nCarboni = filtri.filter((f) => f.tipo === 'CARBONI_ATTIVI').length
+  // Vuoto vale filtro di linea, come in scheda (default mostrato in grigio) e nello schema.
+  const nLinea = filtri.length - nPre - nCarboni
+  const essiccatori = scheda.essiccatori ?? []
 
   const parti: string[] = []
   if (nPre > 0) parti.push(`n°${nPre} ${plurale(nPre, 'prefiltro', 'prefiltri')}`)
-  if (nE > 0) {
-    parti.push(
-      `n°${nE} ${plurale(nE, 'essiccatore', 'essiccatori')} d'aria a ciclo frigorifero`
-    )
-  }
+  if (essiccatori.length > 0) parti.push(voceEssiccatori(essiccatori))
   if (nLinea > 0) {
     parti.push(`n°${nLinea} ${plurale(nLinea, 'filtro', 'filtri')} di linea`)
+  }
+  if (nCarboni > 0) {
+    parti.push(`n°${nCarboni} ${plurale(nCarboni, 'filtro', 'filtri')} a carboni attivi`)
   }
   return `Sezione trattamento aria costituita da ${joinConLaE(parti)}`
 }

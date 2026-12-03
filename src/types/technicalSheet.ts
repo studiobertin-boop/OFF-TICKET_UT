@@ -223,6 +223,7 @@ export interface Essiccatore {
   pressione_max?: number // DEPRECATED - mantenuto per retrocompatibilità - bar (1 decimale, min 10, max 30)
   volume_aria_trattata?: number // Q (l/min) - Volume d'aria trattata - intero (min 0, max 100000) - NON visibile a tecnicoDM329
   ha_scambiatore?: boolean // Flag per relazione con scambiatore
+  tipo?: TipoEssiccatore // Frigorifero / a membrana / ad adsorbimento - opzionale
   note?: string
   foto_targhetta?: string
 }
@@ -281,8 +282,18 @@ export interface RecipienteFiltro extends CampiRecipiente {
   foto_targhetta?: string // NON visibile a tecnicoDM329
 }
 
-/** Prefiltro (a monte dell'essiccatore) o filtro di linea (a valle). */
-export type TipoFiltro = 'PREFILTRO' | 'LINEA'
+/**
+ * Prefiltro (a monte dell'essiccatore), filtro di linea (a valle) o filtro a carboni attivi.
+ * Il carboni attivi, come il filtro di linea, sta a valle dell'essiccatore: solo il prefiltro
+ * risale la catena di trattamento (vedi `rangoTrattamento` in `buildSchemaModel`).
+ */
+export type TipoFiltro = 'PREFILTRO' | 'LINEA' | 'CARBONI_ATTIVI'
+
+/**
+ * Principio di funzionamento dell'essiccatore. Proprietà costruttiva del modello: viaggia col
+ * catalogo (`specs.tipo_essiccatore`), come il tipo dei compressori. Vuoto = non dichiarato.
+ */
+export type TipoEssiccatore = 'FRIGORIFERO' | 'MEMBRANA' | 'ADSORBIMENTO'
 
 export interface Filtro {
   codice: string // F1, F2, ... F8
@@ -552,10 +563,35 @@ export const FLUIDO_LABELS: Record<string, string> = {
   ALTRO: 'Altro fluido',
 }
 
-export const TIPO_FILTRO_OPTIONS: TipoFiltro[] = ['PREFILTRO', 'LINEA']
+export const TIPO_FILTRO_OPTIONS: TipoFiltro[] = ['PREFILTRO', 'LINEA', 'CARBONI_ATTIVI']
 export const TIPO_FILTRO_LABELS: Record<string, string> = {
   PREFILTRO: 'Prefiltro',
   LINEA: 'Filtro di linea',
+  CARBONI_ATTIVI: 'Filtro a carboni attivi',
+}
+
+export const TIPO_ESSICCATORE_OPTIONS: TipoEssiccatore[] = ['FRIGORIFERO', 'MEMBRANA', 'ADSORBIMENTO']
+/** Voci del menu in scheda dati. */
+export const TIPO_ESSICCATORE_LABELS: Record<string, string> = {
+  FRIGORIFERO: 'Frigorifero',
+  MEMBRANA: 'A membrana',
+  ADSORBIMENTO: 'Ad adsorbimento',
+}
+/** Denominazione completa, come la portano la lista e la legenda dello schema. */
+export const DESCRIZIONE_ESSICCATORE: Record<string, string> = {
+  FRIGORIFERO: 'Essiccatore frigorifero',
+  MEMBRANA: 'Essiccatore a membrana',
+  ADSORBIMENTO: 'Essiccatore ad adsorbimento',
+}
+
+/** «Essiccatore frigorifero», …; «Essiccatore» se il tipo non è stato dichiarato. */
+export function descrizioneEssiccatore(e: { tipo?: string | null }): string {
+  return (e.tipo && DESCRIZIONE_ESSICCATORE[e.tipo]) || 'Essiccatore'
+}
+
+/** «Prefiltro», «Filtro di linea», «Filtro a carboni attivi»; vuoto vale filtro di linea. */
+export function descrizioneFiltro(f: { tipo?: string | null }): string {
+  return TIPO_FILTRO_LABELS[f.tipo || 'LINEA'] ?? TIPO_FILTRO_LABELS.LINEA
 }
 
 /**

@@ -2,6 +2,7 @@ import type { EquipmentCatalogType } from '@/types'
 import type { CategoriaPED } from '@/types/technicalSheet'
 import {
   TIPO_COMPRESSORE_LABELS, TIPO_COMPRESSORE_OPTIONS, TIPO_GIRI_LABELS, TIPO_GIRI_OPTIONS,
+  TIPO_ESSICCATORE_LABELS, TIPO_ESSICCATORE_OPTIONS,
 } from '@/types/technicalSheet'
 
 /** Le categorie PED non hanno una costante condivisa: il tipo le vincola comunque. */
@@ -174,6 +175,16 @@ export const CANONICAL_SPECS: Record<EquipmentCatalogType, readonly CanonicalSpe
     { key: 'q', label: 'Q — aria trattata', unit: 'l/min', kind: 'number', min: 0, max: 1000000, required: true },
     PS,
     TS,
+    {
+      // Non `required`, come il tipo dei compressori: le voci di catalogo esistenti non lo
+      // dichiarano e non devono risultare incomplete per questo.
+      key: 'tipo_essiccatore',
+      label: 'Tipo essiccatore',
+      unit: null,
+      kind: 'enum',
+      options: TIPO_ESSICCATORE_OPTIONS,
+      optionLabels: TIPO_ESSICCATORE_LABELS,
+    },
   ],
   'Valvole di sicurezza': [
     { key: 'ptar', label: 'Ptar — pressione di taratura', unit: 'bar', kind: 'number', min: 0, max: 100, required: true, isVariantKey: true, isSheetPressure: true },
@@ -277,6 +288,7 @@ export const FORM_TO_CANONICAL: Record<EquipmentCatalogType, Readonly<Record<str
     volume_aria_trattata: 'q',
     ps_pressione_max: 'ps',
     pressione_max: 'ps',
+    tipo: 'tipo_essiccatore',
   },
   'Valvole di sicurezza': {
     pressione_taratura: 'ptar',

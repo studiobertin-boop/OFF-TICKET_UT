@@ -16,7 +16,7 @@
  * Le decisioni giuridiche vengono da `utils/dm329Classification`: qui si formatta soltanto.
  */
 import type { SchedaDatiCompleta, ValvolaSicurezza, CategoriaPED } from '@/types/technicalSheet'
-import { generatoriInOrdine, serbatoiDelGeneratore } from '@/types/technicalSheet'
+import { descrizioneEssiccatore, descrizioneFiltro, generatoriInOrdine, serbatoiDelGeneratore } from '@/types/technicalSheet'
 import type { AdditionalInfo, EngineOptions, EsitoRow } from '../types'
 import type { EsitoDM329 } from '@/utils/dm329Classification'
 import { classificaRecipiente, comportaAdempimento } from '@/utils/dm329Classification'
@@ -309,7 +309,7 @@ export function buildEsiti(
       gruppi.push([
         rigaNonRecipiente({
           pos: e.codice,
-          apparecchiatura: 'Essiccatore frigorifero',
+          apparecchiatura: descrizioneEssiccatore(e),
           marca: e.marca,
           modello: e.modello,
           esito: 'ESCLUSO_NO_RECIPIENTE',
@@ -336,7 +336,7 @@ export function buildEsiti(
     gruppi.push([
       rigaNonRecipiente({
         pos: e.codice,
-        apparecchiatura: 'Essiccatore frigorifero',
+        apparecchiatura: descrizioneEssiccatore(e),
         marca: e.marca,
         modello: e.modello,
         esito: esitoPiuOneroso(righe.map(r => r.esito)),
@@ -353,7 +353,7 @@ export function buildEsiti(
       gruppi.push([
         rigaNonRecipiente({
           pos: f.codice,
-          apparecchiatura: 'Filtro',
+          apparecchiatura: descrizioneFiltro(f),
           marca: f.marca,
           modello: f.modello,
           esito: 'ESCLUSO_NO_RECIPIENTE',
@@ -376,7 +376,7 @@ export function buildEsiti(
     gruppi.push([
       rigaNonRecipiente({
         pos: f.codice,
-        apparecchiatura: 'Filtro',
+        apparecchiatura: descrizioneFiltro(f),
         marca: f.marca,
         modello: f.modello,
         esito,

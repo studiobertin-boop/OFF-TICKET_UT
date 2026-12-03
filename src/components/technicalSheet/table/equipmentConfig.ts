@@ -1,7 +1,8 @@
 import type { EquipmentCatalogType } from '@/types'
 import {
   FLUIDO_LABELS, FLUIDO_OPTIONS, ORIENTAMENTO_LABELS, ORIENTAMENTO_OPTIONS,
-  TIPO_COMPRESSORE_LABELS, TIPO_COMPRESSORE_OPTIONS, TIPO_FILTRO_LABELS, TIPO_FILTRO_OPTIONS,
+  TIPO_COMPRESSORE_LABELS, TIPO_COMPRESSORE_OPTIONS, TIPO_ESSICCATORE_LABELS,
+  TIPO_ESSICCATORE_OPTIONS, TIPO_FILTRO_LABELS, TIPO_FILTRO_OPTIONS,
   TIPO_GIRI_LABELS, TIPO_GIRI_OPTIONS, CERTIFICAZIONE_LABELS, CERTIFICAZIONE_OPTIONS,
   UBICAZIONE_SERBATOIO_LABELS, UBICAZIONE_SERBATOIO_OPTIONS,
 } from '@/types/technicalSheet'
@@ -160,8 +161,15 @@ export const EQUIPMENT_DEFS: Record<EquipmentKind, EquipmentTypeDef> = {
   essiccatore: {
     kind: 'essiccatore', label: 'Essiccatore', prefix: 'E', catalogType: 'Essiccatori',
     capacitaField: 'volume_aria_trattata', pressioneField: 'ps_pressione_max', ts: false, cat: false, autoPed: false,
-    extra: [NOTE_EXTRA],
-    specsMap: { q: 'volume_aria_trattata', ps: 'ps_pressione_max' },
+    extra: [
+      // Come il tipo dei compressori: proprietà costruttiva del modello, viaggia col catalogo
+      // (`tipo_essiccatore`) e uno scostamento passa dal dialog di aggiornamento del catalogo.
+      // Opzionale: le schede già compilate non lo hanno e non devono diventare incomplete;
+      // vuoto, lo schema scrive soltanto «Essiccatore».
+      { name: 'tipo', label: 'Tipo', kind: 'select', options: TIPO_ESSICCATORE_OPTIONS, display: TIPO_ESSICCATORE_LABELS, labels: TIPO_ESSICCATORE_LABELS, opzionale: true },
+      NOTE_EXTRA,
+    ],
+    specsMap: { q: 'volume_aria_trattata', ps: 'ps_pressione_max', tipo_essiccatore: 'tipo' },
     childKind: 'scambiatore',
     adv: ['capacita', 'pressione'],
   },
