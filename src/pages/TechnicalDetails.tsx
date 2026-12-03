@@ -34,6 +34,12 @@ import { EquipmentCatalogProvider } from '@/components/technicalSheet/EquipmentC
 import type { DM329TechnicalData, SchedaDatiCompleta, OCRExtractedData, FuzzyMatch, OCRReviewData } from '@/types'
 import { isDM329Family } from '@/utils/workflow'
 import { collectCodes, normalizeSchedaCodes, pruneAdditionalInfo } from '@/utils/equipmentCodes'
+import {
+  mappaPerRinomina,
+  rinominaAdditionalInfo,
+  rinominaScheda,
+  type ArrayPrincipale,
+} from '@/utils/rinominaCodici'
 import { puoLeggereStoriaPratica } from '@/utils/storiaPratica'
 import { attendi, scaricaDaUrl } from '@/utils/scaricaFile'
 import toast from 'react-hot-toast'
@@ -111,6 +117,16 @@ export const TechnicalDetails = () => {
   const [schemaDroppedRefs, setSchemaDroppedRefs] = useState<string[]>([])
   const schemaSincronizzatoRef = useRef(false)
   const formRef = useRef<TechnicalSheetFormRef>(null)
+  /** Cresce per rileggere la scheda dal database: dopo una rinomina dei codici. */
+  const [ricarica, setRicarica] = useState(0)
+  /** Il salvataggio automatico in volo, se c'è: la rinomina lo aspetta prima di scrivere. */
+  const autosaveInCorsoRef = useRef<Promise<unknown> | null>(null)
+  /**
+   * Vero da quando parte una rinomina dei codici a quando la scheda è stata riletta: in quel
+   * tratto nessun autosave deve scrivere, perché porterebbe la scheda coi codici di prima. È la
+   * seconda difesa, dietro `sospendiAutosave` del form.
+   */
+  const rinominaInCorsoRef = useRef(false)
 
   // Carica scheda dati tecnici
   useEffect(() => {
@@ -119,6 +135,9 @@ export const TechnicalDetails = () => {
 
       try {
         setLoading(true)
+        // Collegamenti e schema si inizializzano dalla scheda appena letta: a ogni rilettura (dopo
+        // una rinomina dei codici) vanno ripresi da lei, non lasciati a quelli della lettura prima.
+        schemaSincronizzatoRef.current = false
         let data = await technicalDataApi.getByRequestId(id)
 
         // Se la scheda dati non esiste, creala automaticamente
@@ -177,12 +196,13 @@ export const TechnicalDetails = () => {
         console.error('Error loading technical data:', err)
         setError(err instanceof Error ? err.message : 'Errore nel caricamento della scheda dati')
       } finally {
+        rinominaInCorsoRef.current = false
         setLoading(false)
       }
     }
 
     loadTechnicalData()
-  }, [id, request?.assigned_user, request?.custom_fields])
+  }, [id, request?.assigned_user, request?.custom_fields, ricarica])
 
   // I codici che la scheda contiene *adesso*, in un insieme solo: ci si misurano sia
   // l'inizializzazione qui sotto sia il ricontrollo che la segue, e ricalcolarli separatamente
@@ -347,22 +367,73 @@ export const TechnicalDetails = () => {
   }, [id, request, segnalaListeDaAggiornare])
 
   // Autosave function (senza alert/snackbar)
-  const handleAutoSave = useCallback(async (data: SchedaDatiCompleta) => {
-    if (!id) return
+  // Restituisce `false` se la scheda non è stata scritta: il form la riproporrà invece di darla
+  // per salvata (vedi `ultimoSalvatoRef` in TechnicalSheetForm).
+  const handleAutoSave = useCallback(async (data: SchedaDatiCompleta): Promise<boolean> => {
+    if (!id || rinominaInCorsoRef.current) return false
 
     try {
       setAutoSaving(true)
-      await technicalDataApi.updateEquipmentData(id, data)
+      const scrittura = technicalDataApi.updateEquipmentData(id, data)
+      autosaveInCorsoRef.current = scrittura.catch(() => undefined)
+      await scrittura
       setFormData(data)
       setLastSaved(new Date())
       segnalaListeDaAggiornare()
       await syncXFatturaAutomatico(data)
+      return true
     } catch (err) {
       console.error('Error auto-saving:', err)
+      return false
     } finally {
       setAutoSaving(false)
     }
   }, [id, segnalaListeDaAggiornare, syncXFatturaAutomatico])
+
+  /**
+   * Rinomina o scambio del codice di un'apparecchiatura principale (S1 → S3, S1 ↔ S2).
+   *
+   * Sta qui e non nella tabella perché qui vive il salvataggio automatico, ed è lui il rischio:
+   * un autosave in attesa, o in volo, scriverebbe dopo la rinomina la scheda coi codici di prima.
+   * Si toglie quello in attesa, si aspetta quello in volo, e solo dopo si legge e si scrive.
+   *
+   * `additional_info` si rilegge dal database e non dallo stato della pagina: è il dato che la
+   * RPC sovrascrive per intero, e le finestre che lo modificano lo salvano alla chiusura.
+   * Finito, si rilegge tutto: form, collegamenti, schema e fascicoli ripartono dai codici nuovi.
+   */
+  const handleRinominaCodice = useCallback(async (array: ArrayPrincipale, da: string, a: string) => {
+    const form = formRef.current
+    if (!id || !form) return
+    form.sospendiAutosave()
+    rinominaInCorsoRef.current = true
+    await autosaveInCorsoRef.current
+
+    let mappa: Record<string, string>
+    try {
+      const { scheda: prima } = normalizeSchedaCodes(form.getFormData())
+      const fresca = await technicalDataApi.getByRequestId(id)
+      mappa = mappaPerRinomina(prima, array, da, a)
+      const dopo = rinominaScheda(prima, mappa)
+      const info = rinominaAdditionalInfo(
+        (fresca?.additional_info ?? undefined) as AdditionalInfo | undefined, mappa, prima, dopo
+      )
+      await technicalDataApi.rinominaCodici(id, dopo, info, mappa)
+    } catch (err) {
+      // Niente è stato scritto (la RPC è una transazione): la scheda resta quella di prima, e le
+      // modifiche fatte nel frattempo devono tornare a salvarsi da sole.
+      rinominaInCorsoRef.current = false
+      form.riprendiAutosave()
+      throw err
+    }
+
+    // Lo schema generato in questa sessione porta i codici vecchi: va rigenerato.
+    setSchema(null)
+    setSchemaLayout(null)
+    queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('fascicolo') })
+    segnalaListeDaAggiornare()
+    setRicarica((n) => n + 1)
+    toast.success(mappa[a] ? `${da} e ${a} si sono scambiati il codice` : `${da} ora è ${a}`)
+  }, [id, queryClient, segnalaListeDaAggiornare])
 
   // Submit nativo del form (Invio in un campo): stesso salvataggio dell'autosave, con feedback.
   const handleFormSubmit = async (data: SchedaDatiCompleta) => {
@@ -704,6 +775,7 @@ export const TechnicalDetails = () => {
             defaultValues={formData || undefined}
             onSubmit={handleFormSubmit}
             onAutoSave={handleAutoSave}
+            onRinominaCodice={handleRinominaCodice}
             customerName={customerName}
             sedeLegale={sedeLegale}
             codicePratica={codicePratica}

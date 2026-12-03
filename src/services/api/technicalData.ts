@@ -112,6 +112,30 @@ export const technicalDataApi = {
   },
 
   /**
+   * Rinomina i codici di apparecchiatura: scheda e `additional_info` già rinominate dal client
+   * (`utils/rinominaCodici.ts`), più i documenti del fascicolo, che il database rinomina nella
+   * stessa transazione (RPC `rinomina_codici_scheda`). `mappa` nomina i soli codici principali.
+   */
+  async rinominaCodici(
+    requestId: string,
+    equipmentData: Record<string, any>,
+    additionalInfo: Record<string, any> | undefined,
+    mappa: Record<string, string>
+  ): Promise<void> {
+    await ensureValidSession()
+    const { error } = await supabase.rpc('rinomina_codici_scheda', {
+      p_request_id: requestId,
+      p_equipment_data: equipmentData,
+      p_additional_info: additionalInfo ?? null,
+      p_mappa: mappa,
+    })
+    if (error) {
+      console.error('Error renaming equipment codes:', error)
+      throw new Error(`Errore nella rinomina dei codici: ${error.message}`)
+    }
+  },
+
+  /**
    * Salva i dati aggiuntivi per la relazione tecnica (additional_info JSONB)
    * @param requestId ID della richiesta
    * @param additionalInfo Dati aggiuntivi (descrizione attività, giri, spessimetrica, collegamenti, motivo revisione)

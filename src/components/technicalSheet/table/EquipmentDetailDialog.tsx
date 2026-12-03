@@ -1,10 +1,10 @@
 import { useFormContext, useWatch, type Control } from 'react-hook-form'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   Box, Button, Chip, Dialog, IconButton, Tooltip, Typography,
 } from '@mui/material'
 import {
-  Close as CloseIcon, AddLink as AddLinkIcon, Delete as DeleteIcon,
+  Close as CloseIcon, AddLink as AddLinkIcon, Delete as DeleteIcon, SwapHoriz as SwapHorizIcon,
   ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon,
 } from '@mui/icons-material'
 import { CompletenessBar } from '@/components/common'
@@ -16,6 +16,7 @@ import { DiametroCatalogCell } from './DiametroCatalogCell'
 import { useCellePrincipali } from './useCellePrincipali'
 import { useCampoExit } from './useCampoExit'
 import { FascicoloSection } from '../fascicolo/FascicoloSection'
+import { CambiaCodiceDialog, type RinominaRiga } from './CambiaCodiceDialog'
 import { EQUIPMENT_DEFS, type EquipmentTypeDef, type ExtraFieldDef } from './equipmentConfig'
 import type { EquipmentCatalogItem } from '@/types'
 import type { Apparecchiatura, ContestoFascicolo } from '@/services/fascicolo/types'
@@ -53,6 +54,11 @@ export interface DettaglioRiga {
    * uno proprio: il loro certificato entra in quello del recipiente che le porta.
    */
   fascicolo: RigaFascicolo | null
+  /**
+   * Cambio del codice. Solo per le apparecchiature principali (S, C, E, F, SEP, N, NS): il codice
+   * di disoleatori, scambiatori, recipienti filtro e valvole segue sempre quello del padre.
+   */
+  rinomina: RinominaRiga | null
 }
 
 /**
@@ -123,7 +129,8 @@ const Campo = ({ label, children, largo }: { label: ReactNode; children: ReactNo
 const Contenuto = ({
   control, dettaglio, adv, posizione, onNaviga, onClose,
 }: EquipmentDetailDialogProps & { dettaglio: DettaglioRiga }) => {
-  const { def, base, code, color, onSelected, onExit, onDelete, append } = dettaglio
+  const { def, base, code, color, onSelected, onExit, onDelete, append, rinomina } = dettaglio
+  const [cambioCodice, setCambioCodice] = useState(false)
   const valori = useWatch({ control, name: base })
   const completezza = completezzaRiga(def, valori)
   const pieno = eCompleta(completezza)
@@ -240,6 +247,20 @@ const Contenuto = ({
             Appendi {append.label.toLowerCase()}
             {append.disattivata && ` (${append.disattivata})`}
           </Button>
+        )}
+        {rinomina && (
+          <>
+            <Button size="small" variant="outlined" startIcon={<SwapHorizIcon />} onClick={() => setCambioCodice(true)}>
+              Cambia codice
+            </Button>
+            <CambiaCodiceDialog
+              open={cambioCodice}
+              codice={code}
+              etichetta={def.label}
+              rinomina={rinomina}
+              onClose={() => setCambioCodice(false)}
+            />
+          </>
         )}
         {onDelete && (
           <Button size="small" variant="outlined" color="error" startIcon={<DeleteIcon />} onClick={onDelete}>

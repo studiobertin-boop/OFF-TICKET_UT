@@ -43,6 +43,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { fascicoloDocumentiApi } from '@/services/api/fascicoloDocumenti'
 import { type MovimentoPratica } from '@/services/fascicolo/scadenza'
 import { useAperturaApparecchiatura } from '../AperturaApparecchiatura'
+import { PARENT_ARRAYS } from '@/services/fascicolo/codiciScheda'
+import { codiciDisponibili, type ArrayPrincipale } from '@/utils/rinominaCodici'
 
 /**
  * Colonne della tabella, con larghezza e allineamento dichiarati.
@@ -465,10 +467,16 @@ interface UnifiedEquipmentTableProps {
   requestId?: string
   /** Stato e date della pratica: da qui si ricava quando i documenti dei fascicoli scadono. */
   movimenti?: MovimentoPratica
+  /**
+   * Rinomina o scambio del codice di un'apparecchiatura principale. La esegue la pagina, che ha
+   * in mano il salvataggio automatico: assente, il pulsante non compare.
+   */
+  onRinominaCodice?: (array: ArrayPrincipale, da: string, a: string) => Promise<void>
 }
 
 export const UnifiedEquipmentTable = ({
   control, completezza, righeComplete, azioni, codicePratica = '', ragioneSociale = '', requestId = '', movimenti,
+  onRinominaCodice,
 }: UnifiedEquipmentTableProps) => {
   const queryClient = useQueryClient()
   const { showAdvancedFields: adv, showRecipienteFiltro, isTecnicoDM329 } = useTecnicoDM329Visibility()
@@ -795,9 +803,21 @@ export const UnifiedEquipmentTable = ({
     const onSelected = selettoreCatalogo(def, base, rowKey, identita)
     const onExit = uscita(def, base, rowKey, code)
     const indice = voci.length
+    // Rinominabile chi sta direttamente in un array principale (`serbatoi.3`): le valvole hanno
+    // un percorso più lungo, i figli stanno in array dipendenti.
+    const [arrayDiRiga, , ...oltre] = base.split('.')
+    const array = (PARENT_ARRAYS as readonly string[]).includes(arrayDiRiga) && oltre.length === 0
+      ? (arrayDiRiga as ArrayPrincipale)
+      : null
     voci.push({
       def, base, code, color: KIND_COLOR[def.kind], onSelected, onExit, onDelete, append,
       fascicolo: args.fascicolo ?? null,
+      rinomina: onRinominaCodice && array
+        ? {
+            disponibili: () => codiciDisponibili(getValues(), array, code),
+            esegui: (nuovo) => onRinominaCodice(array, code, nuovo),
+          }
+        : null,
     })
     rows.push(
       <EqRow

@@ -57,6 +57,7 @@ const VOCI: DettaglioRiga[] = [0, 1].map((i) => ({
   append: null,
   // Il test guarda lo scorrimento fra le voci, non il fascicolo: nessuna sezione da montare.
   fascicolo: null,
+  rinomina: null,
 }))
 
 /** Una cella della tabella dietro: serve solo a tenere il campo registrato nel form. */

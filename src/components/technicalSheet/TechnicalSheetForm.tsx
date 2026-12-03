@@ -1,5 +1,5 @@
 import { useForm, FormProvider } from 'react-hook-form'
-import { useEffect, useMemo, useRef, useState, useImperativeHandle, forwardRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useImperativeHandle, forwardRef, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Box,
@@ -36,11 +36,16 @@ import type { BatchOCRResult, BatchOCRItem } from '@/types/ocr'
 import type { EquipmentCatalogItem, EquipmentCatalogType } from '@/types'
 import { EQUIPMENT_LIMITS } from '@/types'
 import { childCode, codeForArrayIndex, figliMax, normalizeSchedaCodes } from '@/utils/equipmentCodes'
+import type { ArrayPrincipale } from '@/utils/rinominaCodici'
 
 interface TechnicalSheetFormProps {
   defaultValues?: Partial<SchedaDatiCompleta>
   onSubmit: (data: SchedaDatiCompleta) => void
-  onAutoSave?: (data: SchedaDatiCompleta) => void
+  /**
+   * Salvataggio automatico. Se restituisce `false` il salvataggio non è riuscito, e la stessa
+   * scheda verrà riproposta alla modifica successiva invece di essere data per salvata.
+   */
+  onAutoSave?: (data: SchedaDatiCompleta) => void | Promise<boolean | void>
   customerName?: string
   sedeLegale?: string
   /** Codice pratica: entra nel nome dei fascicoli generati dalle apparecchiature. */
@@ -56,6 +61,8 @@ interface TechnicalSheetFormProps {
    * tasto premuto.
    */
   header?: (completezza: Completezza) => ReactNode
+  /** Rinomina o scambio del codice di un'apparecchiatura principale: vedi `UnifiedEquipmentTable`. */
+  onRinominaCodice?: (array: ArrayPrincipale, da: string, a: string) => Promise<void>
 }
 
 /**
@@ -81,6 +88,17 @@ const dataItaliana = (iso?: string) => {
 export interface TechnicalSheetFormRef {
   getFormData: () => SchedaDatiCompleta
   submitForm: () => Promise<void>
+  /**
+   * Spegne il salvataggio automatico di questo form: toglie quello in attesa senza eseguirlo e
+   * non ne arma più, nemmeno allo smontaggio. Serve a chi sta per riscrivere la scheda per conto
+   * suo (la rinomina dei codici): un autosave partito dopo salverebbe sopra la scheda nuova quella
+   * coi codici di prima. Non basta togliere il timer in attesa: l'autosave in volo, finendo,
+   * ridisegna la pagina, e ogni render di un form modificato ne arma uno nuovo — è successo
+   * davvero, al collaudo del 03-12-2026.
+   */
+  sospendiAutosave: () => void
+  /** Riaccende il salvataggio automatico, se la riscrittura per cui era stato spento è fallita. */
+  riprendiAutosave: () => void
 }
 
 /** Campo di riferimento al padre, per gli array dipendenti. */
@@ -195,6 +213,7 @@ export const TechnicalSheetForm = forwardRef<TechnicalSheetFormRef, TechnicalShe
   requestId = '',
   movimenti,
   header,
+  onRinominaCodice,
 }, ref) => {
   const methods = useForm<SchedaDatiCompleta>({
     defaultValues: {
@@ -262,10 +281,50 @@ export const TechnicalSheetForm = forwardRef<TechnicalSheetFormRef, TechnicalShe
   useImperativeHandle(ref, () => ({
     getFormData: () => methods.getValues() as SchedaDatiCompleta,
     submitForm: async () => { await methods.handleSubmit(onSubmit)() },
+    sospendiAutosave: () => {
+      autosaveSospesoRef.current = true
+      if (autoSaveTimeoutRef.current) clearTimeout(autoSaveTimeoutRef.current)
+      autoSaveTimeoutRef.current = null
+    },
+    riprendiAutosave: () => {
+      autosaveSospesoRef.current = false
+    },
   }))
 
   // Autosave con debounce
   const autoSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const autosaveSospesoRef = useRef(false)
+
+  /**
+   * L'ultima scheda salvata, serializzata: un autosave identico non parte.
+   *
+   * È ciò che chiude il ciclo trovato al collaudo del 03-12-2026. `isDirty`, una volta vero, non
+   * torna falso (non lo si può azzerare: `dirtyFields` serve alla domanda sul catalogo, vedi
+   * `useRowCatalogDivergence`), e ogni salvataggio aggiorna «Salvato alle…» ridisegnando la
+   * pagina; ogni render di un form modificato armava un salvataggio nuovo. Così la scheda veniva
+   * riscritta ogni pochi secondi finché la pagina restava aperta, anche in sola consultazione.
+   * Saltando i salvataggi identici non c'è più nessun ridisegno, e il giro si ferma.
+   *
+   * Il punto di partenza è la scheda come il form l'ha montata, valori predefiniti compresi:
+   * aprire una pratica senza toccarla non scrive niente.
+   */
+  const ultimoSalvatoRef = useRef<string | null>(null)
+  useEffect(() => {
+    ultimoSalvatoRef.current = JSON.stringify(getValues())
+  }, [getValues])
+
+  /** Salva se la scheda è diversa dall'ultima salvata; segna come salvata solo se è riuscito. */
+  // Legge e scrive solo un ref: identità stabile, per gli effetti che la usano.
+  const salvaSeCambiata = useCallback(
+    (dati: SchedaDatiCompleta, salva: NonNullable<TechnicalSheetFormProps['onAutoSave']>) => {
+      const serializzata = JSON.stringify(dati)
+      if (serializzata === ultimoSalvatoRef.current) return
+      void Promise.resolve(salva(dati)).then((esito) => {
+        if (esito !== false) ultimoSalvatoRef.current = serializzata
+      })
+    },
+    []
+  )
   const watchedData = watch()
 
   /**
@@ -333,7 +392,7 @@ export const TechnicalSheetForm = forwardRef<TechnicalSheetFormRef, TechnicalShe
    * dopo pochi secondi. `watch()` cambia a ogni render, `isDirty` solo su modifica reale.
    */
   useEffect(() => {
-    if (!onAutoSave || !isDirty) return
+    if (!onAutoSave || !isDirty || autosaveSospesoRef.current) return
 
     // Clear existing timeout
     if (autoSaveTimeoutRef.current) {
@@ -343,7 +402,8 @@ export const TechnicalSheetForm = forwardRef<TechnicalSheetFormRef, TechnicalShe
     // Set new timeout for autosave (3 secondi dopo l'ultima modifica)
     autoSaveTimeoutRef.current = setTimeout(() => {
       autoSaveTimeoutRef.current = null
-      onAutoSave(watchedData as SchedaDatiCompleta)
+      if (autosaveSospesoRef.current) return
+      salvaSeCambiata(watchedData as SchedaDatiCompleta, onAutoSave)
     }, 3000)
 
     // Cleanup
@@ -352,7 +412,7 @@ export const TechnicalSheetForm = forwardRef<TechnicalSheetFormRef, TechnicalShe
         clearTimeout(autoSaveTimeoutRef.current)
       }
     }
-  }, [watchedData, onAutoSave, isDirty])
+  }, [watchedData, onAutoSave, isDirty, salvaSeCambiata])
 
   /**
    * Non c'è più un pulsante "Salva bozza": uscire dalla scheda prima che il debounce sopra
@@ -370,10 +430,12 @@ export const TechnicalSheetForm = forwardRef<TechnicalSheetFormRef, TechnicalShe
       if (autoSaveTimeoutRef.current) {
         clearTimeout(autoSaveTimeoutRef.current)
         autoSaveTimeoutRef.current = null
-        onAutoSaveRef.current?.(latestWatchedDataRef.current as SchedaDatiCompleta)
+        if (!autosaveSospesoRef.current && onAutoSaveRef.current) {
+          salvaSeCambiata(latestWatchedDataRef.current as SchedaDatiCompleta, onAutoSaveRef.current)
+        }
       }
     }
-  }, [])
+  }, [salvaSeCambiata])
 
 
   /**
@@ -890,6 +952,7 @@ export const TechnicalSheetForm = forwardRef<TechnicalSheetFormRef, TechnicalShe
               requestId={requestId}
               movimenti={movimenti}
               ragioneSociale={customerName}
+              onRinominaCodice={onRinominaCodice}
               azioni={
                 <AzioneIcona
                   icona={<AutoFixHighIcon fontSize="small" />}
